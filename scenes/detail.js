@@ -39,17 +39,31 @@ export function createScene() {
     brushVis.squash = 0;
   }
 
+  function getHudTop() {
+    return Math.max(16, app.regions.safe.top + 4);
+  }
+
+  function getStage() {
+    const hudTop = getHudTop();
+    const hudBottom = hudTop + 122;
+    const barY = toolBarRects.length > 0 ? toolBarRects[0].y : app.regions.safe.bottom - 104;
+    const bottomTop = session.completed && replayBtnRect
+      ? replayBtnRect.y - 84
+      : barY - 46;
+    return computeStageRect(app.regions, true, hudBottom, bottomTop);
+  }
+
   function computeLayout() {
     if (!app || !app.regions) return;
     const regions = app.regions;
 
     const barHolder = regions.placeCenteredHitbox({
-      width: 544,
-      height: 92,
-      hardMinWidth: 376,
-      preferredY: regions.safe.bottom - 130,
-      bottomGap: 24,
-      avoidGap: 14
+      width: 548,
+      height: 88,
+      hardMinWidth: 382,
+      preferredY: regions.safe.bottom - 104,
+      bottomGap: 16,
+      avoidGap: 12
     });
     const gap = 10;
     const itemW = Math.floor((barHolder.w - gap * (TOOLS.length - 1)) / TOOLS.length);
@@ -65,29 +79,40 @@ export function createScene() {
 
     const actionHolder = regions.placeCenteredHitbox({
       width: 524,
-      height: 94,
+      height: 88,
       hardMinWidth: 300,
-      preferredY: barHolder.y - 108,
-      bottomGap: 24,
-      avoidGap: 14
+      preferredY: barHolder.y - 98,
+      bottomGap: 16,
+      avoidGap: 12
     });
-    const btnGap = 16;
+    const btnGap = 14;
     const replayW = Math.max(116, Math.floor((actionHolder.w - btnGap) * 0.36));
     const nextW = actionHolder.w - btnGap - replayW;
     replayBtnRect = { x: actionHolder.x, y: actionHolder.y, w: replayW, h: actionHolder.h };
     nextBtnRect = { x: actionHolder.x + replayW + btnGap, y: actionHolder.y, w: nextW, h: actionHolder.h };
 
-    // Inline 4x4 16-Curio Display Shelf: each cell >= 124x140 (strictly >= 88x88 design hitbox!)
-    const shelfTop = regions.safe.top + 138;
-    const shelfBot = regions.safe.bottom - 136;
-    const shelfBand = regions.centeredBand(shelfTop, shelfBot, 12);
-    const gridW = Math.min(540, shelfBand.width);
+    // Inline 4x4 16-Curio Display Shelf fitted cleanly for 720x1280 (9:16), each cell >= 124x96 (>= 88x88!)
+    const topY = getHudTop();
+    shelfCloseRect = regions.placeCenteredHitbox({
+      width: 348,
+      height: 88,
+      hardMinWidth: 240,
+      preferredY: regions.safe.bottom - 100,
+      bottomGap: 14,
+      avoidGap: 12
+    });
+    const shelfTop = topY + 106;
+    const shelfBot = shelfCloseRect.y - 12;
+    const shelfBand = regions.centeredBand(shelfTop, shelfBot, 10);
+    const gridW = Math.min(544, shelfBand.width);
     const cols = 4;
     const rows = 4;
     const cGap = 10;
-    const rGap = 12;
+    const rGap = 10;
     const cellW = Math.floor((gridW - cGap * (cols - 1)) / cols);
-    const cellH = Math.max(108, Math.min(168, Math.floor((shelfBot - shelfTop - rGap * (rows - 1)) / rows)));
+    const cellH = Math.max(90, Math.min(162, Math.floor((shelfBot - shelfTop - rGap * (rows - 1)) / rows)));
+    const totalGridH = cellH * rows + rGap * (rows - 1);
+    const startY = shelfTop + Math.max(0, Math.floor((shelfBot - shelfTop - totalGridH) * 0.5));
     const startX = shelfBand.cx - (cellW * cols + cGap * (cols - 1)) * 0.5;
 
     shelfSlots = CURIOS.map(function (c, idx) {
@@ -96,48 +121,39 @@ export function createScene() {
       return {
         id: c.id,
         x: startX + col * (cellW + cGap),
-        y: shelfTop + row * (cellH + rGap),
+        y: startY + row * (cellH + rGap),
         w: cellW,
         h: cellH
       };
-    });
-
-    shelfCloseRect = regions.placeCenteredHitbox({
-      width: 360,
-      height: 92,
-      hardMinWidth: 240,
-      preferredY: regions.safe.bottom - 122,
-      bottomGap: 20,
-      avoidGap: 14
     });
   }
 
   function renderInlineShelf(ctx) {
     const regions = app.regions;
-    const topY = regions.safe.top + 4;
-    const band = regions.centeredBand(topY, topY + 120, 12);
+    const topY = getHudTop();
+    const band = regions.centeredBand(topY, topY + 98, 12);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const hw = Math.min(540, band.width);
+    const hw = Math.min(544, band.width);
     ctx.fillStyle = 'rgba(20, 13, 9, 0.90)';
-    drawRoundRect(ctx, band.cx - hw * 0.5, topY, hw, 114, 24);
+    drawRoundRect(ctx, band.cx - hw * 0.5, topY, hw, 96, 22);
     ctx.fill();
     ctx.strokeStyle = 'rgba(246, 196, 83, 0.55)';
     ctx.lineWidth = 2.5;
-    drawRoundRect(ctx, band.cx - hw * 0.5, topY, hw, 114, 24);
+    drawRoundRect(ctx, band.cx - hw * 0.5, topY, hw, 96, 22);
     ctx.stroke();
 
     ctx.fillStyle = '#fff5dc';
-    ctx.font = 'bold 32px ' + app.font;
-    ctx.fillText('奇物博古架 · 16关多玩法自选', band.cx, topY + 36);
+    ctx.font = 'bold 30px ' + app.font;
+    ctx.fillText('奇物博古架 · 16关多玩法自选', band.cx, topY + 31);
     ctx.fillStyle = '#ffd166';
-    ctx.font = '22px ' + app.font;
+    ctx.font = '20px ' + app.font;
     ctx.fillText(
       '泡沫除锈 · 连环爆珠 · 一撕到底 · 一刀开窗｜声望 ' + app.store.state.fameScore,
       band.cx,
-      topY + 78
+      topY + 69
     );
 
     for (let i = 0; i < shelfSlots.length; i++) {
@@ -150,19 +166,19 @@ export function createScene() {
       ctx.fillStyle = isCurrent
         ? 'rgba(72, 52, 34, 0.92)'
         : (available ? 'rgba(28, 19, 14, 0.88)' : 'rgba(16, 11, 9, 0.72)');
-      drawRoundRect(ctx, slot.x, slot.y, slot.w, slot.h, 18);
+      drawRoundRect(ctx, slot.x, slot.y, slot.w, slot.h, 16);
       ctx.fill();
 
       ctx.strokeStyle = isCurrent
         ? '#ffd166'
         : (isRare ? '#ff9ebb' : (i >= 12 ? '#38bdf8' : 'rgba(246, 196, 83, 0.35)'));
       ctx.lineWidth = isCurrent ? 3.5 : 2;
-      drawRoundRect(ctx, slot.x, slot.y, slot.w, slot.h, 18);
+      drawRoundRect(ctx, slot.x, slot.y, slot.w, slot.h, 16);
       ctx.stroke();
 
-      const iconSize = Math.min(slot.w - 22, slot.h - 54);
+      const iconSize = Math.max(46, Math.min(slot.w - 24, slot.h - 52));
       const ix = slot.x + (slot.w - iconSize) * 0.5;
-      const iy = slot.y + 8;
+      const iy = slot.y + 27 + Math.max(0, (slot.h - 50 - iconSize) * 0.5);
 
       if (available && curioLoaded[i] && curioImgs[i].naturalWidth > 0) {
         ctx.drawImage(curioImgs[i], ix, iy, iconSize, iconSize);
@@ -173,19 +189,18 @@ export function createScene() {
         ctx.fill();
       }
 
-      // Mode badge top-left
       ctx.fillStyle = curio.mechanic === 'pop'
         ? '#d97706'
         : (curio.mechanic === 'peel' ? '#7c3aed' : (curio.mechanic === 'shatter' ? '#0284c7' : 'rgba(60, 42, 30, 0.88)'));
-      drawRoundRect(ctx, slot.x + 6, slot.y + 6, slot.w - 12, 22, 7);
+      drawRoundRect(ctx, slot.x + 6, slot.y + 5, slot.w - 12, 20, 6);
       ctx.fill();
       ctx.fillStyle = '#fffbeb';
-      ctx.font = 'bold 15px ' + app.font;
-      ctx.fillText(isRare ? '★' + curio.modeBadge : curio.modeBadge, slot.x + slot.w * 0.5, slot.y + 17);
+      ctx.font = 'bold 14px ' + app.font;
+      ctx.fillText(isRare ? '★' + curio.modeBadge : curio.modeBadge, slot.x + slot.w * 0.5, slot.y + 15);
 
       ctx.fillStyle = available ? '#fff5dc' : 'rgba(255, 255, 255, 0.42)';
-      ctx.font = 'bold 18px ' + app.font;
-      ctx.fillText(available ? curio.shortName : '待解锁', slot.x + slot.w * 0.5, slot.y + slot.h - 18);
+      ctx.font = 'bold 17px ' + app.font;
+      ctx.fillText(available ? curio.shortName : '待解锁', slot.x + slot.w * 0.5, slot.y + slot.h - 14);
     }
 
     if (shelfCloseRect) {
@@ -193,10 +208,10 @@ export function createScene() {
       cg.addColorStop(0, '#ffd972');
       cg.addColorStop(1, '#e09119');
       ctx.fillStyle = cg;
-      drawRoundRect(ctx, shelfCloseRect.x, shelfCloseRect.y, shelfCloseRect.w, shelfCloseRect.h, 46);
+      drawRoundRect(ctx, shelfCloseRect.x, shelfCloseRect.y, shelfCloseRect.w, shelfCloseRect.h, 44);
       ctx.fill();
       ctx.fillStyle = '#261708';
-      ctx.font = 'bold 31px ' + app.font;
+      ctx.font = 'bold 30px ' + app.font;
       ctx.fillText('返回打磨工坊', shelfCloseRect.x + shelfCloseRect.w * 0.5, shelfCloseRect.y + shelfCloseRect.h * 0.5);
     }
   }
@@ -315,7 +330,7 @@ export function createScene() {
           brushVis.y = p.y;
           brushVis.active = true;
           brushVis.squash = 1;
-          const stageRect = computeStageRect(regions.box, true);
+          const stageRect = getStage();
           scrubSegment(p, p, stageRect, app.store.state.selectedTool, app.audio, app.store, app.vibrate, nowMs, true);
           app.invalidate();
         }
@@ -330,7 +345,7 @@ export function createScene() {
         brushVis.y += (p.y - brushVis.y) * 0.64;
         brushVis.squash = 1;
         if (regions.isPointInteractive(p, 2)) {
-          const stageRect = computeStageRect(regions.box, true);
+          const stageRect = getStage();
           scrubSegment(lastPoint, p, stageRect, app.store.state.selectedTool, app.audio, app.store, app.vibrate, nowMs, false);
           lastPoint = p;
         } else {
@@ -355,9 +370,9 @@ export function createScene() {
       }
 
       const regions = app.regions;
-      hudHitRect = drawTopHud(ctx, app.font, regions.safe.top + 6, regions.centeredBand, app.store, true);
+      hudHitRect = drawTopHud(ctx, app.font, getHudTop(), regions.centeredBand, app.store, true);
 
-      const stageRect = computeStageRect(regions.box, true);
+      const stageRect = getStage();
       drawCurioStage(ctx, app.font, stageRect);
 
       const curio = CURIOS[session.curioIndex];
@@ -377,27 +392,27 @@ export function createScene() {
       ctx.textBaseline = 'middle';
 
       if (session.completed && nextBtnRect && replayBtnRect) {
-        const cardY = replayBtnRect.y - 94;
-        const cardBand = regions.centeredBand(cardY, cardY + 84, 12);
+        const cardY = replayBtnRect.y - 80;
+        const cardBand = regions.centeredBand(cardY, cardY + 74, 12);
         const cardW = Math.min(cardBand.width, 524);
         ctx.fillStyle = 'rgba(22, 36, 26, 0.88)';
-        drawRoundRect(ctx, cardBand.cx - cardW * 0.5, cardY, cardW, 82, 22);
+        drawRoundRect(ctx, cardBand.cx - cardW * 0.5, cardY, cardW, 72, 20);
         ctx.fill();
         ctx.strokeStyle = session.isRareVariant ? 'rgba(244, 114, 182, 0.7)' : 'rgba(74, 222, 128, 0.55)';
         ctx.lineWidth = 2;
-        drawRoundRect(ctx, cardBand.cx - cardW * 0.5, cardY, cardW, 82, 22);
+        drawRoundRect(ctx, cardBand.cx - cardW * 0.5, cardY, cardW, 72, 20);
         ctx.stroke();
 
         ctx.fillStyle = '#fef08a';
-        ctx.font = 'bold 25px ' + app.font;
-        ctx.fillText(curio.easterText, cardBand.cx, cardY + 27);
+        ctx.font = 'bold 23px ' + app.font;
+        ctx.fillText(curio.easterText, cardBand.cx, cardY + 24);
 
         ctx.fillStyle = 'rgba(236, 253, 245, 0.90)';
-        ctx.font = '22px ' + app.font;
+        ctx.font = '20px ' + app.font;
         ctx.fillText(
           '评级【' + (session.isRareVariant ? '★流光国宝' : session.gradeTitle) + '】· 挖宝 ' + app.store.state.gemsFound + ' 颗 · 总声望 ' + app.store.state.fameScore,
           cardBand.cx,
-          cardY + 58
+          cardY + 51
         );
 
         ctx.fillStyle = 'rgba(42, 30, 24, 0.90)';

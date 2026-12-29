@@ -22,24 +22,37 @@ export function createScene() {
   let mainBtnRect = null;
   let nextChipRect = null;
 
+  function getHudTop() {
+    return Math.max(18, app.regions.safe.top + 6);
+  }
+
+  function getStage() {
+    const hudTop = getHudTop();
+    const hudBottom = hudTop + 122;
+    const bottomTop = session.completed && nextChipRect
+      ? nextChipRect.y - 34
+      : (mainBtnRect ? mainBtnRect.y - 52 : app.regions.safe.bottom - 160);
+    return computeStageRect(app.regions, false, hudBottom, bottomTop);
+  }
+
   function computeLayout() {
     if (!app || !app.regions) return;
     const regions = app.regions;
     mainBtnRect = regions.placeCenteredHitbox({
-      width: 456,
-      height: 102,
+      width: 444,
+      height: 94,
       hardMinWidth: 260,
-      preferredY: regions.safe.bottom - 142,
-      bottomGap: 36,
-      avoidGap: 16
+      preferredY: regions.safe.bottom - 114,
+      bottomGap: 18,
+      avoidGap: 14
     });
     nextChipRect = regions.placeCenteredHitbox({
-      width: 288,
+      width: 284,
       height: 88,
       hardMinWidth: 220,
-      preferredY: mainBtnRect.y - 102,
-      bottomGap: 36,
-      avoidGap: 16
+      preferredY: mainBtnRect.y - 96,
+      bottomGap: 18,
+      avoidGap: 14
     });
   }
 
@@ -131,9 +144,9 @@ export function createScene() {
       }
 
       if (app.regions.isPointInteractive(p, 0)) {
-        const stageRect = computeStageRect(app.regions.box, false);
+        const stageRect = getStage();
         if (session.completed) {
-          if (Math.hypot(p.x - stageRect.cx, p.y - stageRect.cy) <= stageRect.size * 0.5) {
+          if (Math.hypot(p.x - stageRect.cx, p.y - stageRect.cy) <= stageRect.size * 0.52) {
             loadNextInPlaylist();
             app.audio.playTap();
             app.vibrate();
@@ -151,9 +164,9 @@ export function createScene() {
       app.applyDesignTransform(ctx);
 
       const regions = app.regions;
-      drawTopHud(ctx, app.font, regions.safe.top + 8, regions.centeredBand, app.store, false);
+      drawTopHud(ctx, app.font, getHudTop(), regions.centeredBand, app.store, false);
 
-      const stageRect = computeStageRect(regions.box, false);
+      const stageRect = getStage();
       drawCurioStage(ctx, app.font, stageRect);
 
       const curio = CURIOS[session.curioIndex];
@@ -161,28 +174,28 @@ export function createScene() {
       ctx.textBaseline = 'middle';
 
       if (session.completed && nextChipRect) {
-        const hintBand = regions.centeredBand(stageRect.y + stageRect.size + 4, nextChipRect.y - 4, 12);
+        const hintBand = regions.centeredBand(stageRect.y + stageRect.size + 2, nextChipRect.y - 2, 12);
         ctx.fillStyle = '#ffe599';
-        ctx.font = 'bold 26px ' + app.font;
-        ctx.fillText(curio.easterText, hintBand.cx, nextChipRect.y - 24);
+        ctx.font = 'bold 24px ' + app.font;
+        ctx.fillText(curio.easterText, hintBand.cx, nextChipRect.y - 20);
 
         const pressedNext = Boolean(downState && downState.hitNext);
-        ctx.fillStyle = pressedNext ? 'rgba(255, 255, 255, 0.22)' : 'rgba(24, 16, 12, 0.80)';
+        ctx.fillStyle = pressedNext ? 'rgba(255, 255, 255, 0.22)' : 'rgba(24, 16, 12, 0.84)';
         drawRoundRect(ctx, nextChipRect.x, nextChipRect.y, nextChipRect.w, nextChipRect.h, nextChipRect.h * 0.5);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 229, 153, 0.50)';
+        ctx.strokeStyle = 'rgba(255, 229, 153, 0.55)';
         ctx.lineWidth = 2;
         drawRoundRect(ctx, nextChipRect.x, nextChipRect.y, nextChipRect.w, nextChipRect.h, nextChipRect.h * 0.5);
         ctx.stroke();
 
         ctx.fillStyle = '#fff3d1';
-        ctx.font = '30px ' + app.font;
+        ctx.font = 'bold 28px ' + app.font;
         ctx.fillText('下一关：换种解压手感', nextChipRect.x + nextChipRect.w * 0.5, nextChipRect.y + nextChipRect.h * 0.5);
       } else if (mainBtnRect) {
-        const promptY = mainBtnRect.y - 38;
-        const pBand = regions.centeredBand(promptY - 24, promptY + 24, 12);
-        ctx.fillStyle = 'rgba(255, 244, 214, 0.94)';
-        ctx.font = 'bold 27px ' + app.font;
+        const promptY = mainBtnRect.y - 30;
+        const pBand = regions.centeredBand(promptY - 20, promptY + 20, 12);
+        ctx.fillStyle = 'rgba(255, 244, 214, 0.95)';
+        ctx.font = 'bold 25px ' + app.font;
         let msg = '卡准绿圈单点暴击破壳 · 泥下藏有宝石';
         if (curio.mechanic === 'pop') msg = '点一下连环捏爆包浆泡 · 进工坊一划全爆';
         else if (curio.mechanic === 'peel') msg = '点一下揭开翘角金膜 · 进工坊一撕到底';

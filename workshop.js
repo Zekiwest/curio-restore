@@ -257,6 +257,13 @@ crustCanvas.width = STAGE_SIZE;
 crustCanvas.height = STAGE_SIZE;
 const crustCtx = crustCanvas.getContext('2d');
 
+const TRAY_SIZE = 540;
+const trayCanvas = document.createElement('canvas');
+trayCanvas.width = TRAY_SIZE;
+trayCanvas.height = TRAY_SIZE;
+const trayCtx = trayCanvas.getContext('2d');
+let trayBaked = false;
+
 const bgCache = document.createElement('canvas');
 bgCache.width = DESIGN_W;
 bgCache.height = DESIGN_H;
@@ -379,6 +386,66 @@ function addFever(amount, stageRect, audio) {
   }
 }
 
+function bakeAntiqueTray() {
+  if (trayBaked) return;
+  trayBaked = true;
+  const c = TRAY_SIZE * 0.5;
+
+  // Soft wood-table drop shadow
+  const drop = trayCtx.createRadialGradient(c, c + 10, c * 0.72, c, c + 12, c * 0.99);
+  drop.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+  drop.addColorStop(0.72, 'rgba(0, 0, 0, 0.34)');
+  drop.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  trayCtx.fillStyle = drop;
+  trayCtx.beginPath();
+  trayCtx.arc(c, c + 10, c * 0.99, 0, Math.PI * 2);
+  trayCtx.fill();
+
+  // Outer antique brushed-brass bezel
+  const rim = trayCtx.createLinearGradient(40, 40, TRAY_SIZE - 40, TRAY_SIZE - 40);
+  rim.addColorStop(0, '#f3d98b');
+  rim.addColorStop(0.35, '#b8893a');
+  rim.addColorStop(0.7, '#75511d');
+  rim.addColorStop(1, '#d4a652');
+  trayCtx.fillStyle = rim;
+  trayCtx.beginPath();
+  trayCtx.arc(c, c, 246, 0, Math.PI * 2);
+  trayCtx.fill();
+
+  // Recessed inner bronze groove + 72 filigree brass beads
+  trayCtx.strokeStyle = '#3d260c';
+  trayCtx.lineWidth = 5;
+  trayCtx.beginPath();
+  trayCtx.arc(c, c, 237, 0, Math.PI * 2);
+  trayCtx.stroke();
+
+  trayCtx.fillStyle = '#fae5a5';
+  for (let i = 0; i < 72; i++) {
+    const a = (i * Math.PI * 2) / 72;
+    trayCtx.beginPath();
+    trayCtx.arc(c + Math.cos(a) * 237, c + Math.sin(a) * 237, 1.7, 0, Math.PI * 2);
+    trayCtx.fill();
+  }
+
+  // Deep espresso velvet appraisal cushion
+  const velvet = trayCtx.createRadialGradient(c - 48, c - 52, 24, c, c, 230);
+  velvet.addColorStop(0, '#462b1c');
+  velvet.addColorStop(0.58, '#28170f');
+  velvet.addColorStop(0.92, '#170d08');
+  velvet.addColorStop(1, '#0d0704');
+  trayCtx.fillStyle = velvet;
+  trayCtx.beginPath();
+  trayCtx.arc(c, c, 229, 0, Math.PI * 2);
+  trayCtx.fill();
+
+  // Inner gold lip highlight
+  trayCtx.strokeStyle = '#c89b4b';
+  trayCtx.lineWidth = 2;
+  trayCtx.beginPath();
+  trayCtx.arc(c, c, 229, 0, Math.PI * 2);
+  trayCtx.stroke();
+}
+
 function bakeWorkbenchBackground() {
   if (bgBaked) return;
   if (bgLoaded && bgImg.naturalWidth > 0) {
@@ -390,14 +457,14 @@ function bakeWorkbenchBackground() {
     const dh = ih * sc;
     bgCtx.drawImage(bgImg, (DESIGN_W - dw) * 0.5, (DESIGN_H - dh) * 0.5, dw, dh);
 
-    const vig = bgCtx.createRadialGradient(360, 670, 220, 360, 760, 900);
+    const vig = bgCtx.createRadialGradient(360, 640, 210, 360, 640, 820);
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(12, 8, 6, 0.48)');
+    vig.addColorStop(1, 'rgba(12, 8, 6, 0.44)');
     bgCtx.fillStyle = vig;
     bgCtx.fillRect(0, 0, DESIGN_W, DESIGN_H);
     return;
   }
-  const g = bgCtx.createRadialGradient(360, 665, 60, 360, 740, 880);
+  const g = bgCtx.createRadialGradient(360, 640, 60, 360, 640, 820);
   g.addColorStop(0, '#3e2b20');
   g.addColorStop(0.55, '#251913');
   g.addColorStop(1, '#140d0a');
@@ -998,13 +1065,24 @@ export function completeCurioRestoration(stageRect, audio, store) {
   }
 }
 
-export function computeStageRect(box, isDetail) {
-  const availW = box.right - box.left;
-  const availH = box.bottom - box.top;
-  const maxS = isDetail ? 468 : 412;
-  const size = Math.max(256, Math.min(maxS, availW * 0.96, availH - (isDetail ? 316 : 244)));
+export function computeStageRect(regionsOrBox, isDetail, hudBottom, bottomUiTop) {
+  const safe = regionsOrBox && regionsOrBox.safe ? regionsOrBox.safe : regionsOrBox;
+  const topBound = Number.isFinite(hudBottom) ? hudBottom + 8 : safe.top + 132;
+  const botBound = Number.isFinite(bottomUiTop) ? bottomUiTop - 8 : safe.bottom - (isDetail ? 148 : 164);
   const cx = DESIGN_W * 0.5;
-  const cy = isDetail ? box.top + 134 + size * 0.5 : box.top + 114 + size * 0.5;
+  const cy = (topBound + botBound) * 0.5;
+  const availH = Math.max(260, botBound - topBound);
+
+  let maxHoriz = isDetail ? 516 : 464;
+  if (regionsOrBox && typeof regionsOrBox.centeredBand === 'function') {
+    const stageBand = regionsOrBox.centeredBand(cy - 165, cy + 165, 6);
+    maxHoriz = stageBand.width;
+  } else if (safe) {
+    maxHoriz = (safe.right - safe.left) * 0.98;
+  }
+
+  const targetMax = isDetail ? 468 : 440;
+  const size = Math.max(276, Math.min(targetMax, maxHoriz / 1.06, availH / 1.06));
   return { x: cx - size * 0.5, y: cy - size * 0.5, size, cx, cy };
 }
 
@@ -1237,25 +1315,25 @@ function drawLivingEasterEgg(ctx, stageRect, curioIndex, t) {
   const y0 = stageRect.y;
 
   if (curioIndex === 0) {
-    const wx = x0 + 250 * s, wy = y0 + 286 * s;
+    const wx = x0 + 250 * s, wy = y0 + 292 * s;
     const secAng = t * 2.4 - Math.PI * 0.5, minAng = t * 0.25 - 0.7;
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#ffe599'; ctx.lineWidth = 5.5 * s;
-    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(minAng) * 66 * s, wy + Math.sin(minAng) * 66 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(minAng) * 68 * s, wy + Math.sin(minAng) * 68 * s); ctx.stroke();
     ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 3 * s;
-    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(secAng) * 98 * s, wy + Math.sin(secAng) * 98 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(secAng) * 102 * s, wy + Math.sin(secAng) * 102 * s); ctx.stroke();
   } else if (curioIndex === 2) {
-    const sx = x0 + 250 * s, sy = y0 + 192 * s + Math.sin(t * 5.5) * 3.5 * s;
+    const sx = x0 + 249 * s, sy = y0 + 179 * s + Math.sin(t * 5.5) * 3.5 * s;
     ctx.fillStyle = 'rgba(20, 66, 52, 0.90)';
-    drawRoundRect(ctx, sx - 36 * s, sy - 12 * s, 72 * s, 46 * s, 14 * s); ctx.fill();
+    drawRoundRect(ctx, sx - 40 * s, sy - 14 * s, 80 * s, 50 * s, 14 * s); ctx.fill();
     ctx.strokeStyle = '#c7f9cc'; ctx.lineWidth = 3.5 * s;
-    ctx.beginPath(); ctx.arc(sx - 14 * s, sy + 8 * s, 6.5 * s, Math.PI, 0); ctx.stroke();
-    ctx.beginPath(); ctx.arc(sx + 14 * s, sy + 8 * s, 6.5 * s, Math.PI, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx - 16 * s, sy + 8 * s, 7 * s, Math.PI, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx + 16 * s, sy + 8 * s, 7 * s, Math.PI, 0); ctx.stroke();
   } else if (curioIndex === 6) {
     const pulse = 0.45 + 0.5 * Math.sin(t * 4.2);
     ctx.fillStyle = 'rgba(86, 255, 214, ' + (pulse * 0.65).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(x0 + 186 * s, y0 + 266 * s, (16 + pulse * 12) * s, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(x0 + 314 * s, y0 + 266 * s, (16 + pulse * 12) * s, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x0 + 169 * s, y0 + 266 * s, (18 + pulse * 13) * s, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x0 + 331 * s, y0 + 266 * s, (18 + pulse * 13) * s, 0, Math.PI * 2); ctx.fill();
   } else if (curioIndex === 9) {
     const cx = x0 + 250 * s, cy = y0 + 250 * s;
     ctx.strokeStyle = 'rgba(0, 245, 212, 0.85)'; ctx.lineWidth = 4 * s;
@@ -1369,6 +1447,7 @@ function drawPeelCurlOverlay(ctx, stageRect, t) {
 }
 
 export function drawCurioStage(ctx, font, stageRect) {
+  bakeAntiqueTray();
   const curio = CURIOS[session.curioIndex];
   const t = session.timeSec;
   const breath = 1 + Math.sin(t * 2.2) * 0.008;
@@ -1382,31 +1461,41 @@ export function drawCurioStage(ctx, font, stageRect) {
   const shakeX = session.shakeTime > 0 ? Math.sin(t * 95) * session.shakeMag * (session.shakeTime / 0.18) : 0;
   const shakeY = session.shakeTime > 0 ? Math.cos(t * 82) * session.shakeMag * (session.shakeTime / 0.18) : 0;
 
+  // 1. Concentric Antique Brass & Dark Velvet Restoration Tray (100% locked to stageRect center!)
+  const traySize = stageRect.size * 1.06;
+  ctx.drawImage(
+    trayCanvas,
+    stageRect.cx + shakeX * 0.35 - traySize * 0.5,
+    stageRect.cy + shakeY * 0.35 - traySize * 0.5,
+    traySize,
+    traySize
+  );
+
   ctx.save();
   ctx.translate(stageRect.cx + shakeX, stageRect.cy + shakeY);
   ctx.scale(scale, scale);
 
-  const sh = ctx.createRadialGradient(0, 14, half * 0.15, 0, 18, half * 0.92);
-  sh.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
+  const sh = ctx.createRadialGradient(0, 12, half * 0.15, 0, 16, half * 0.88);
+  sh.addColorStop(0, 'rgba(0, 0, 0, 0.56)');
   sh.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = sh;
-  ctx.beginPath(); ctx.arc(0, 18, half * 0.92, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 16, half * 0.88, 0, Math.PI * 2); ctx.fill();
 
   // Overdrive Fever Golden Aura!
   if (session.feverTimer > 0) {
-    const fg = ctx.createRadialGradient(0, 0, half * 0.4, 0, 0, half * 1.18);
+    const fg = ctx.createRadialGradient(0, 0, half * 0.38, 0, 0, half * 1.08);
     fg.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
     fg.addColorStop(1, 'rgba(253, 224, 71, 0)');
     ctx.fillStyle = fg;
-    ctx.beginPath(); ctx.arc(0, 0, half * 1.18, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, half * 1.08, 0, Math.PI * 2); ctx.fill();
   }
 
   if (session.completed) {
-    const glow = ctx.createRadialGradient(0, 0, half * 0.2, 0, 0, half * 1.16);
+    const glow = ctx.createRadialGradient(0, 0, half * 0.2, 0, 0, half * 1.08);
     glow.addColorStop(0, session.isRareVariant ? 'rgba(255, 158, 187, 0.54)' : 'rgba(255, 224, 130, 0.46)');
     glow.addColorStop(1, 'rgba(255, 224, 130, 0)');
     ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(0, 0, half * 1.16, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, half * 1.08, 0, Math.PI * 2); ctx.fill();
   }
 
   ctx.drawImage(cleanCanvas, -half, -half, stageRect.size, stageRect.size);
@@ -1443,7 +1532,7 @@ export function drawCurioStage(ctx, font, stageRect) {
       const hx = stageRect.x + session.itchTarget.nx * stageRect.size;
       const hy = stageRect.y + session.itchTarget.ny * stageRect.size;
       const cyc = (session.critCycle % CRIT_CYCLE_SEC) / CRIT_CYCLE_SEC;
-      const outerR = 60 - cyc * 42;
+      const outerR = 58 - cyc * 40;
       const sweet = isCritSweetSpot();
 
       ctx.strokeStyle = sweet ? 'rgba(74, 222, 128, 0.95)' : 'rgba(255, 232, 160, 0.65)';
@@ -1452,7 +1541,7 @@ export function drawCurioStage(ctx, font, stageRect) {
 
       ctx.strokeStyle = sweet ? '#fef08a' : 'rgba(255, 255, 255, 0.45)';
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(hx, hy, 22, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx, hy, 21, 0, Math.PI * 2); ctx.stroke();
 
       ctx.fillStyle = sweet ? '#4ade80' : 'rgba(255, 245, 210, 0.85)';
       ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill();
@@ -1465,7 +1554,7 @@ export function drawCurioStage(ctx, font, stageRect) {
     if (g.flyAnim <= 0) continue;
     const p = 1 - g.flyAnim;
     const gx = stageRect.x + g.nx * stageRect.size + (360 - (stageRect.x + g.nx * stageRect.size)) * p;
-    const gy = stageRect.y + g.ny * stageRect.size - Math.sin(p * Math.PI) * 120 - p * 260;
+    const gy = stageRect.y + g.ny * stageRect.size - Math.sin(p * Math.PI) * 110 - p * 220;
     ctx.fillStyle = g.color;
     ctx.beginPath(); ctx.arc(gx, gy, 14 * (1 - p * 0.3), 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
@@ -1485,8 +1574,8 @@ export function drawCurioStage(ctx, font, stageRect) {
 
   if (session.completed) {
     const stampScale = 1 + session.stampAnim * 0.45;
-    const sx = stageRect.x + stageRect.size - 76;
-    const sy = stageRect.y + 66;
+    const sx = stageRect.x + stageRect.size - 74;
+    const sy = stageRect.y + 64;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(0.14);
@@ -1563,48 +1652,48 @@ export function drawCurioStage(ctx, font, stageRect) {
 
 export function drawTopHud(ctx, font, topY, centeredBand, store, showShelfHint) {
   const curio = CURIOS[session.curioIndex];
-  const band = centeredBand(topY, topY + 128, 12);
+  const band = centeredBand(topY, topY + 122, 12);
   const cx = band.cx;
   const pct = session.completed ? 100 : Math.min(99, Math.round(session.progress * 100));
   const unlockedCount = store.state.unlockedCurios.length;
 
-  const pillW = Math.min(band.width, 464);
+  const pillW = Math.min(band.width, 460);
   const pillX = cx - pillW * 0.5;
-  ctx.fillStyle = 'rgba(18, 12, 9, 0.82)';
-  drawRoundRect(ctx, pillX, topY, pillW, 102, 26);
+  ctx.fillStyle = 'rgba(18, 12, 9, 0.84)';
+  drawRoundRect(ctx, pillX, topY, pillW, 94, 24);
   ctx.fill();
-  ctx.strokeStyle = session.feverTimer > 0 ? '#fde047' : 'rgba(246, 196, 83, 0.45)';
+  ctx.strokeStyle = session.feverTimer > 0 ? '#fde047' : 'rgba(246, 196, 83, 0.48)';
   ctx.lineWidth = session.feverTimer > 0 ? 3.5 : 2;
-  drawRoundRect(ctx, pillX, topY, pillW, 102, 26);
+  drawRoundRect(ctx, pillX, topY, pillW, 94, 24);
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff5dc';
-  ctx.font = 'bold 30px ' + font;
+  ctx.font = 'bold 28px ' + font;
   const phaseLabel = '【' + curio.modeBadge + '】' + curio.shortName + ' · ' + pct + '%';
-  ctx.fillText(phaseLabel, cx, topY + 29);
+  ctx.fillText(phaseLabel, cx, topY + 27);
 
-  const barW = pillW - 56;
+  const barW = pillW - 52;
   const barX = cx - barW * 0.5;
-  const barY = topY + 56;
+  const barY = topY + 52;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-  drawRoundRect(ctx, barX, barY, barW, 13, 6.5);
+  drawRoundRect(ctx, barX, barY, barW, 12, 6);
   ctx.fill();
   if (pct > 0) {
     ctx.fillStyle = session.completed ? '#4ade80' : curio.accent;
-    drawRoundRect(ctx, barX, barY, Math.max(13, (barW * pct) / 100), 13, 6.5);
+    drawRoundRect(ctx, barX, barY, Math.max(12, (barW * pct) / 100), 12, 6);
     ctx.fill();
   }
 
   // Fever Overdrive Mini-Bar inside HUD bottom!
   const fRatio = session.feverTimer > 0 ? (session.feverTimer / 3.5) : session.feverCharge;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
-  drawRoundRect(ctx, barX, topY + 78, barW, 8, 4);
+  drawRoundRect(ctx, barX, topY + 72, barW, 7, 3.5);
   ctx.fill();
   if (fRatio > 0.02) {
     ctx.fillStyle = session.feverTimer > 0 ? '#fde047' : '#fb923c';
-    drawRoundRect(ctx, barX, topY + 78, Math.max(10, barW * fRatio), 8, 4);
+    drawRoundRect(ctx, barX, topY + 72, Math.max(10, barW * fRatio), 7, 3.5);
     ctx.fill();
   }
 
@@ -1615,10 +1704,10 @@ export function drawTopHud(ctx, font, topY, centeredBand, store, showShelfHint) 
       : '✦ 博古架 ' + numStr + '/16 · 挖宝 ' + store.state.gemsFound + ' 颗 · 点此自由选玩法')
     : '【' + curio.modeBadge + '】已收集 ' + numStr + '/16 · 泥下藏有宝石';
   ctx.fillStyle = session.feverTimer > 0 ? '#fde047' : 'rgba(255, 236, 190, 0.94)';
-  ctx.font = '22px ' + font;
-  ctx.fillText(subText, cx, topY + 123);
+  ctx.font = '21px ' + font;
+  ctx.fillText(subText, cx, topY + 113);
 
-  return { x: pillX, y: topY, w: pillW, h: 136 };
+  return { x: pillX, y: topY, w: pillW, h: 126 };
 }
 
 loadCurio(0);

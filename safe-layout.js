@@ -1,18 +1,18 @@
 export const DESIGN_W = 720;
-export const DESIGN_H = 1560;
+export const DESIGN_H = 1280;
 
 const FALLBACK_FEED = {
-  left: DESIGN_W * 0.20,
-  top: DESIGN_H * 0.15,
-  right: DESIGN_W * 0.80,
-  bottom: DESIGN_H * 0.75
+  left: DESIGN_W * 0.18,
+  top: DESIGN_H * 0.13,
+  right: DESIGN_W * 0.82,
+  bottom: DESIGN_H * 0.80
 };
 
 const FALLBACK_DETAIL = {
-  left: DESIGN_W * 0.12,
-  top: DESIGN_H * 0.15,
-  right: DESIGN_W * 0.88,
-  bottom: DESIGN_H * 0.90
+  left: DESIGN_W * 0.10,
+  top: DESIGN_H * 0.11,
+  right: DESIGN_W * 0.90,
+  bottom: DESIGN_H * 0.91
 };
 
 function clampRect(r) {

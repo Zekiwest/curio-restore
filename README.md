@@ -30,7 +30,7 @@ curio-restore/
 ├── main.js                         # 生命周期、安全区监听、字体加载与场景路由
 ├── workshop.js                     # 16关奇物配置、四大解压机制与离屏画布渲染核心
 ├── curio-masks.js                  # 16件奇物 36×36 像素级轮廓碰撞网格
-├── safe-layout.js                  # 720×1560 设计坐标与宿主安全区布局计算
+├── safe-layout.js                  # 720×1280 (9:16) 设计坐标与宿主安全区同心居中布局计算
 ├── pointer-coordinates.js          # 统一指针坐标换算（不依赖非标 event.canvasX/Y）
 ├── audio-pool.js                   # 23个离线 MP3 音效池与前后台静音管理
 ├── cloud-progress.js               # 抖音云存档 + 本地存储双兜底
